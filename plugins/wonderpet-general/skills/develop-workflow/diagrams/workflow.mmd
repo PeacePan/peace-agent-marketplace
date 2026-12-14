@@ -1,0 +1,91 @@
+---
+config:
+  theme: base
+  themeVariables:
+    primaryColor: "#4a90d9"
+    primaryTextColor: "#ffffff"
+    primaryBorderColor: "#2c5f8a"
+    lineColor: "#555555"
+    fontSize: "14px"
+---
+flowchart TD
+    subgraph DEFINE ["📋 DEFINE — 需求定義"]
+        A([開始]) --> A1["Step 1 詢問：Brainstorming 或直接寫 Plan？"]
+        A1 -- Brainstorming --> B["superpowers:brainstorming"]
+        B --> B2["Step 2 superpowers:writing-plans"]
+        A1 -- 直接寫 Plan --> B2
+        B2 --> B25["定義 Test Cases\nUnit / Integration\n（專案有 E2E 才加 E2E）"]
+        B25 --> B3[["Step 2.5 HARD GATE\nplan-challenger\n審查 Plan + Test Cases"]]
+        B3 --> CMR{"審查通過？"}
+    end
+
+    subgraph PLAN_STAGE ["📐 PLAN — 任務規劃"]
+        E["Step 3 切分 Task\n各附 Agent / 修改範圍\nTest Cases / 並行標注"]
+        E --> F{"每個 Task\n完整性檢核通過？"}
+    end
+
+    subgraph BV ["🔨 BUILD ↔ VERIFY — × N Tasks（不 push）"]
+        G1{"第一個 Task？"}
+        G1 -- 是 --> GIT["Step 4 從 origin/Base 切本地 Branch"]
+        G1 -- 否 --> RD
+        GIT --> RD
+        RD[["Step 5 RD Subagent\n專案設定指定（可並行多實例）"]]
+        RD --> QA[["Step 6 QA Subagent\nUnit + Integration Tests"]]
+        QA --> QAR{"QA 通過？"}
+        QAR -- 否 --> RD
+        QAR -- 是 --> CMT["Step 7 全套檢查通過\n本地 commit"]
+        CMT --> NEXTT{"還有 Task？"}
+        NEXTT -- 是 --> RD
+    end
+
+    subgraph REVIEW_STAGE ["🔍 REVIEW — 預審"]
+        CR[["Step 8 code-review-principles\n五維預審"]]
+        CR --> CRR{"高／中風險問題？"}
+        CRR -- 否 --> HASE2E{"專案有 E2E？"}
+        HASE2E -- 是 --> E2EQA[["Step 9 E2E QA"]]
+        E2EQA --> E2ER{"E2E 通過？"}
+    end
+
+    subgraph FINAL_STAGE ["⚖️ FINAL GATE — 最終審閱"]
+        PE[["Step 10 HARD GATE\nprincipal-engineer\n審閱整體成果"]]
+        PE --> PER{"裁決"}
+        PER -- "❌ 需修正" --> FIX["10.3 逐項修正\nQA → 全套檢查 → commit\n（複審，最多 3 輪）"]
+        PER -- "待決定項" --> ASK["停止流程\n交使用者決定"]
+    end
+
+    subgraph SHIP_STAGE ["🚀 SHIP — 交付"]
+        KM["Step 11 KM（專案有才做）\n本地 commit"]
+        KM --> PUSH["Step 12 一次性 git push\ngh pr create / label: working"]
+        PUSH --> PRS[["Step 13 github-update-pr-summary\n更新 PR body"]]
+        PRS --> DONE["Step 14 label: working → done\n+ 發送 Google Chat 摘要"]
+        DONE --> END([完成])
+    end
+
+    CMR -- 否 --> B2
+    CMR -- 是 --> E
+    F -- 否 --> E
+    F -- 是 --> G1
+    NEXTT -- 否 --> CR
+    CRR -- 是 --> RD
+    HASE2E -- 否 --> PE
+    E2ER -- 否 --> RD
+    E2ER -- 是 --> PE
+    FIX --> HASE2E
+    PER -- "✅ 通過" --> KM
+    PER -- "⛔ 推翻\n（最壞情況）回 Step 2\n重擬 Plan + plan-challenger" --> B2
+
+    classDef defineStyle fill:#4a90d9,color:#fff,stroke:#2c5f8a
+    classDef planStyle fill:#7b68ee,color:#fff,stroke:#5a4dc0
+    classDef buildStyle fill:#27ae60,color:#fff,stroke:#1a7a40
+    classDef reviewStyle fill:#e67e22,color:#fff,stroke:#b06010
+    classDef finalStyle fill:#8e44ad,color:#fff,stroke:#5e2d73
+    classDef shipStyle fill:#e74c3c,color:#fff,stroke:#b03020
+    classDef gateStyle fill:#f39c12,color:#fff,stroke:#c07a00
+
+    class A,A1,B,B2,B25 defineStyle
+    class B3 gateStyle
+    class E planStyle
+    class GIT,RD,QA,CMT buildStyle
+    class CR,E2EQA reviewStyle
+    class PE,FIX,ASK finalStyle
+    class KM,PUSH,PRS,DONE,END shipStyle
