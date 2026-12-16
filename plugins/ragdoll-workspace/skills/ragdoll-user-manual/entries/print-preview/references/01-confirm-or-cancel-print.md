@@ -4,19 +4,23 @@
 > `electron/main/settings/print-preview-manager.ts`）+ E2E Page Object
 > （`test/e2e/pages/print-preview-window.ts`，實際場景見
 > `test/e2e/6-delivery-mark-print/delivery-mark-print.spec.ts`）。
-> ⚠️ 尚未經 runtime 驗證：本次手冊已涵蓋範圍內找不到可合法觸發列印預覽視窗的
-> 操作路徑（唯一呼叫點屬 `SalesQueryDialog` 底下的外送單標記對話框，已被
-> `entries/checkout/references/05-pos-menu-drawer-overview.md` 標註「超出本次
-> 範圍」），撰寫當下 Ragdoll dev 環境亦未啟動。
+> ⚠️ 尚未經 runtime 驗證（撰寫當下 Ragdoll dev 環境未啟動）。合法觸發入口有兩處，
+> 見下方「適用情境」。
 
 ## 適用情境
 
 由某個列印動作觸發（呼叫端呼叫 `ragdollAPI.printPreview.open(html)`）後，
 main process 動態開啟獨立的第二個 BrowserWindow 並彈出，展示即將列印的 PDF
-內容，等待使用者確認或取消。目前程式碼中唯一的呼叫端是外送單標記資訊對話框的
-「列印」按鈕（`delivery-mark-info-dialog/index.tsx` 的 `handlePrint`），但該
-入口不在本次手冊範圍內，本篇只描述列印預覽視窗本身收到 `open()` 呼叫之後的
-畫面與操作。
+內容，等待使用者確認或取消。
+
+**兩個合法呼叫端**（2026-12-16 更新）：
+
+| 呼叫端 | 觸發方式 |
+|---|---|
+| 外送單明細列印 | 「銷售查詢(退換貨)」→ `SalesQueryDialog` → 選一筆 → 外送單標記資訊對話框 →「列印」（`delivery-mark-print-btn`）；`handlePrint` 收到 `'confirmed'` 才呼叫 `printDeliverySlipForSale(sale)` |
+| 客訂收據列印 | `next/lib/utils/customer-order/print.ts` 的 `printCustomerOrderReceiptFromDraft`（建單成功自動列印）／`printCustomerOrderReceiptByName`／`renderAndPrintList`（手動列印） |
+
+本篇描述列印預覽視窗本身收到 `open()` 呼叫之後的畫面與操作。
 
 ## 操作步驟
 
@@ -54,5 +58,5 @@ main process 動態開啟獨立的第二個 BrowserWindow 並彈出，展示即�
 - 正式列印可能牽涉實體印表機動作，驗證此頁面時優先選「取消」驗證關閉行為，
   除非情境明確需要驗證「確認列印」後的實際列印結果。
 - 本篇所有畫面內容與行為描述皆僅依原始碼撰寫，尚未經 `list_electron_windows` +
-  `electron_take_screenshot` 之類的 runtime 驗證，待 checkout 外送單/報表等
-  列印相關子功能補齊手冊、且該次撰寫時 Ragdoll dev 環境有啟動時，應一併補做。
+  `electron_take_screenshot` 之類的 runtime 驗證。下次有 dev 環境啟動時，可從
+  「銷售查詢(退換貨)」選一筆有外送標記的單、開外送單標記資訊對話框按「列印」來觸發並補做。

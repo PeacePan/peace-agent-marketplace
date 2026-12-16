@@ -17,14 +17,15 @@
 - 同一時間只允許一個預覽視窗：已開啟時再次呼叫 `open()` 會 `focus()` 既有視窗並
   直接 reject 這次呼叫，不會產生第二個視窗。主視窗關閉時 `main.ts` 會一併呼叫
   `printPreviewManager.close()`，避免預覽視窗孤立殘留。
-- **本次範圍內找不到可合法觸發的入口**：`grep -rln "printPreview.open" next/
-  electron/`（排除 build 產物）只找到一處呼叫點——
-  `next/app/checkout/components/sales-query-dialog/components/delivery-mark-info-dialog/index.tsx`
-  的「列印」按鈕（外送單標記資訊對話框）。此對話框掛在「銷售查詢(退換貨)」
-  （`menu-exchange-return-btn`）之下的 `SalesQueryDialog` 內，而
-  `entries/checkout/references/05-pos-menu-drawer-overview.md` 已明確將
-  `SalesQueryDialog` 標註「超出本次範圍」，故本次手冊已涵蓋範圍內沒有任何一個
-  合法可操作的觸發點，本文件全篇僅依原始碼撰寫。
+- **合法觸發入口有兩處**（2026-12-16 更新；舊版寫「找不到可合法觸發的入口」，因為當時
+  `SalesQueryDialog` 被標註「超出本次範圍」，現在已涵蓋）：
+
+  | 呼叫端 | 觸發方式 | 手冊出處 |
+  |---|---|---|
+  | 外送單明細列印 | 「銷售查詢(退換貨)」（`menu-exchange-return-btn`）→ `SalesQueryDialog` → 選一筆 → 外送單標記資訊對話框 →「列印」按鈕（`delivery-mark-print-btn`）→ `ragdollAPI.printPreview.open(buildDeliverySlipPrintHtml(sale))`，收到 `'confirmed'` 才呼叫 `printDeliverySlipForSale(sale)` | `entries/checkout/references/14-sales-query-and-return.md` |
+  | 客訂收據列印 | `next/lib/utils/customer-order/print.ts`：`printCustomerOrderReceiptFromDraft`（客訂建單成功自動列印）、`printCustomerOrderReceiptByName`／`renderAndPrintList`（手動列印入口） | `entries/checkout/references/16-other-dialogs.md` |
+
+  兩處都是「先開預覽 → 使用者確認 → 才走真正的列印」，所以**取消不會觸發任何實體列印**。
 - 主元件：`next/app/print-preview/page.tsx`（`PrintPreviewPage`）。
 - 專用 Layout：`next/app/print-preview/layout.tsx`——`fixed inset-0` 撐滿整個
   視窗（黑底 + 置中白色內容欄，寬度沿用 `--app-width`），因為此視窗會被
@@ -87,11 +88,9 @@
 
 ## 重要限制（本次範圍內已確認）
 
-- 本次手冊已涵蓋範圍內沒有任何一個可合法觸發列印預覽視窗的操作路徑，唯一的
-  原始碼呼叫點（外送單標記資訊對話框的「列印」按鈕）屬 `SalesQueryDialog`，已
-  被 `entries/checkout/references/05-pos-menu-drawer-overview.md` 明確標註
-  「超出本次範圍」。
-- 本文件全篇畫面內容、按鈕行為皆僅依原始碼撰寫，未經 `list_electron_windows` +
-  `electron_take_screenshot` 之類的 runtime 驗證，待 checkout 外送單/報表等
-  列印相關子功能補齊手冊、且該次撰寫時 Ragdoll dev 環境有啟動時，應一併補做
-  本入口的 runtime 驗證。
+- 合法觸發入口有兩處（外送單明細列印、客訂收據列印），皆已在本手冊涵蓋範圍內，
+  見「入口資訊」的表格。
+- 本文件全篇畫面內容、按鈕行為仍僅依原始碼撰寫，未經 `list_electron_windows` +
+  `electron_take_screenshot` 之類的 runtime 驗證。下次有 Ragdoll dev 環境啟動的
+  session 時，可從「銷售查詢(退換貨)」選一筆有外送標記的單、開外送單標記資訊對話框按
+  「列印」來觸發並補做驗證。

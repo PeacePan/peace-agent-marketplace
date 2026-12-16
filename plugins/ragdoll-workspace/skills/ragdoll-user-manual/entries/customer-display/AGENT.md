@@ -28,29 +28,62 @@
 
 ## 介面佈局（僅依原始碼撰寫，尚未經 runtime 畫面驗證）
 
-依主視窗推送的 `snapshot.view` 分派四個 phase 畫面，非 `CHECKOUT_*` 一律
-fallback 至 IdleScreen：
+依主視窗推送的 `snapshot.view` 分派**五個** phase 畫面，非 `CHECKOUT_*` 一律
+fallback 至 IdleScreen（`switch` 有 TypeScript exhaustive check `assertNever`，
+漏 case 會編譯錯誤）：
 
 | Phase | UI 元件 | 觸發條件（摘要，詳見對應 references） |
 |---|---|---|
 | `CHECKOUT_IDLE` | `IdleScreen` | 購物車空、未識別會員，且非結帳完成後 8 秒展示期間；或購物車非空／已識別會員，但主視窗離開 `/checkout`、`/summary`（例如切到美容結帳摘要）且促銷結算對話框未開啟 |
-| `CHECKOUT_SHOPPING` | `ShoppingScreen` | 購物車非空或已識別會員，且主視窗在 `/checkout` 路由、促銷結算對話框未開啟 |
-| `CHECKOUT_PAYMENT` | `PaymentScreen` | 購物車非空或已識別會員，且主視窗在 `/summary` 路由或促銷結算對話框開啟中 |
+| `CHECKOUT_MEMBER` | `MemberScreen` | **2026-12-16 補列**：已識別會員但購物車尚無商品，且主視窗在 `/checkout`（或付款階段但結算結果不可用） |
+| `CHECKOUT_SHOPPING` | `ShoppingScreen` | 購物車非空，且主視窗在 `/checkout` 路由、或促銷結算對話框開啟中但結算結果不可用 |
+| `CHECKOUT_PAYMENT` | `PaymentScreen` | 購物車非空或已識別會員，且（主視窗在 `/summary` 路由 或 促銷結算對話框開啟中）**且已有可用的結算結果（`settlement !== null`）** |
 | `CHECKOUT_COMPLETED` | `CompletedScreen` | 購物車與會員皆已清空、結帳完成旗標為真（完成後 8 秒自動回 `CHECKOUT_IDLE`） |
 
+### Phase 判斷優先序（`buildCustomerDisplaySnapshot`）
+
+```
+1. items 非空 或 member !== null（進行中的新一筆銷售）
+   ├─ (pathname === '/summary' 或 促銷結算對話框開啟中) 且 settlement !== null
+   │    → CHECKOUT_PAYMENT
+   ├─ 上述付款條件成立、或 pathname === '/checkout'
+   │    ├─ items 非空        → CHECKOUT_SHOPPING
+   │    └─ member !== null   → CHECKOUT_MEMBER
+   └─ 其他 → CHECKOUT_IDLE
+2. showCompleted → CHECKOUT_COMPLETED
+3. 其他 → CHECKOUT_IDLE
+```
+
+三個容易踩的點：
+
+- **第 1 條優先於 `showCompleted`**：結帳完成後 8 秒展示窗期內，若操作員已開始刷入下一筆
+  商品，客顯必須立即切到新一筆的畫面，不能卡在上一筆的完成畫面。
+- **付款階段還要有可用的結算結果**才顯示 PAYMENT：折扣尚未成功算出、或最近一次重算失敗而
+  留著較早購物車（甚至上一位客人）的結果時，改顯示購物中畫面的購物車明細，**不顯示不可信的
+  應付金額**。
+- **第 2 條故意不看 pathname**：避免依賴 `router.push` 的非同步 timing——8 秒 timer 讓
+  `showCompleted` 由 true→false 時 pathname 尚未更新，若讓 `pathname === '/summary'` 進
+  PAYMENT 分支會誤判為空付款頁閃現。
+
 各 phase 畫面內容詳見「業務流程索引」對應的 references 文件。
+
+### 會員姓名與手機的遮蔽
+
+姓名與手機在**主視窗端遮蔽後才送達**，二顯純呈現。手機採「前 3 碼 + `****` + 後 3 碼」，
+先以 `denormalizeMobile` 轉為本地 09 開頭格式（會員主檔存的是 +886 開頭）再遮蔽。
+**不足 10 碼（含空值）無法有效遮蔽，改回傳佔位符「－」**，避免異常資料完整顯示給客人。
 
 ---
 
 ## 按鈕配置
 
-**無可互動按鈕，本頁為唯讀顯示。** `page.tsx` 與四個 phase 元件
-（`idle-screen.tsx`／`shopping-screen.tsx`／`payment-screen.tsx`／
+**無可互動按鈕，本頁為唯讀顯示。** `page.tsx` 與五個 phase 元件
+（`idle-screen.tsx`／`member-screen.tsx`／`shopping-screen.tsx`／`payment-screen.tsx`／
 `completed-screen.tsx`）及其共用子元件（`invoice-section.tsx`／
 `member-info-card.tsx`）皆未見任何按鈕、輸入框或 `onClick` handler，純粹
 依 IPC 推送的快照被動渲染。型別定義（`electron/main/types/customer-display.ts`）
 雖保留 `PHONE_CONFIRMATION`／`OTP_DISPLAY`／`CUSTOM_MESSAGE`／`SIGNATURE_REQUEST`
-等互動 view 骨架，但註解明確標示「POC 階段僅實作 4 個 CHECKOUT_* view」，
+等互動 view 骨架，但註解明確標示「POC 階段僅實作 CHECKOUT_* view」，
 `page.tsx` 對非 `CHECKOUT_*` 的 view 一律 fallback 至 `IdleScreen`，目前不會
 渲染這些互動畫面。
 
@@ -60,7 +93,7 @@ fallback 至 IdleScreen：
 
 | 流程 | 參考檔案 |
 |------|---------|
-| 閒置與購物中畫面 | `references/01-idle-and-shopping.md` |
+| 閒置、會員與購物中畫面 | `references/01-idle-and-shopping.md` |
 | 付款中與完成畫面 | `references/02-payment-and-completed.md` |
 
 ---
